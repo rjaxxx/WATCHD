@@ -1,3 +1,19 @@
+"""
+Database initialisation script for Watchd.
+
+Note: This script is no longer required. It was used during early
+development to create my initial SQLite database and tables before
+app.py was set up to create them automatically via db.create_all().
+
+The Flask app now handles database creation on startup, so this file
+is kept only as a reference for my original schema design. Running it
+would create a watchd.db in my project root, which is separate from
+the instance/watchd.db file used by the running app.
+
+If you do run it, keep in mind that it will not interact with the
+database the app actually uses.
+"""
+
 import sqlite3
 
 conn = sqlite3.connect('watchd.db')

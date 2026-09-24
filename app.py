@@ -112,7 +112,13 @@ class Watched(db.Model):  # pylint: disable=too-few-public-methods
     watched_on = db.Column(db.DateTime, server_default=db.func.now())
 
     media = db.relationship('Media')
-    __table_args__ = (db.UniqueConstraint('user_id', 'media_id'),)
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'media_id'),
+        db.CheckConstraint(
+            'rating IS NULL OR (rating BETWEEN 1 AND 10)',
+            name='check_rating_range',
+        ),
+    )
 
 
 class Watchlist(db.Model):  # pylint: disable=too-few-public-methods
@@ -254,15 +260,8 @@ def get_genres(media_type='movie'):
         return {}
 
 
-# Routes
-
-@app.route('/')
-def index():
-    """Render the home page with trending movies and TV shows."""
-    trending = []
-    sort_by = request.args.get('sort', 'popularity.desc')
-    genre_id = request.args.get('genre', '')
-
+def fetch_trending_media():
+    """Fetch today's trending movies and TV shows from TMDB."""
     try:
         resp = requests.get(
             f'{TMDB_BASE}/trending/all/day',
@@ -270,28 +269,29 @@ def index():
             timeout=API_TIMEOUT,
         )
         if resp.status_code == 200:
-            trending = resp.json().get('results', [])
+            return resp.json().get('results', [])
     except requests.exceptions.RequestException as error:
         app.logger.error("Failed to fetch trending: %s", error)
-        trending = []
+    return []
 
-    if current_user.is_authenticated and trending:
-        trending = add_status_to_items(trending, current_user.user_id)
 
+def build_genre_list():
+    """Merge movie and TV genres into one dict for the filter dropdown."""
     # Merges movie and TV genres to populate the filter dropdown
     genres = get_genres('movie')
     genres_tv = get_genres('tv')
     for key, value in genres_tv.items():
         if key not in genres:
             genres[key] = value
+    return genres
 
-    if genre_id and genre_id not in genres:
-        genre_id = ''
 
+def filter_and_sort_trending(items, sort_by, genre_id):
+    """Filter trending results by genre and sort them."""
     # Filters the API results by the selected genre ID
     if genre_id:
-        trending = [
-            item for item in trending
+        items = [
+            item for item in items
             if genre_id in [str(g) for g in item.get('genre_ids', [])]
         ]
 
@@ -308,7 +308,44 @@ def index():
         ).lower(),
     }
     sort_key = sort_map.get(sort_by, sort_map['popularity.desc'])
-    trending.sort(key=sort_key, reverse=sort_by != 'title.asc')
+    items.sort(key=sort_key, reverse=sort_by != 'title.asc')
+    return items
+
+
+def extract_media_form_data():
+    """Pull common media fields from the POST form."""
+    return {
+        'tmdb_id': request.form.get('tmdb_id'),
+        'media_type': request.form.get('media_type'),
+        'title': request.form.get('title'),
+        'year': request.form.get('year'),
+        'poster': request.form.get('poster'),
+    }
+
+
+# Routes
+
+@app.route('/')
+def index():
+    """Render the home page with trending movies and TV shows."""
+    # Fetches today's trending media, applies selected genre filters, and
+    # sorts the results
+    sort_by = request.args.get('sort', 'popularity.desc')
+    genre_id = request.args.get('genre', '')
+
+    trending = fetch_trending_media()
+
+    if current_user.is_authenticated and trending:
+        # Appends personal watch status flags (in_watchlist, in_watched)
+        # to the API results
+        trending = add_status_to_items(trending, current_user.user_id)
+
+    genres = build_genre_list()
+
+    if genre_id and genre_id not in genres:
+        genre_id = ''
+
+    trending = filter_and_sort_trending(trending, sort_by, genre_id)
 
     return render_template(
         'index.html',
@@ -435,17 +472,16 @@ def watchlist():
 @login_required
 def add_to_watchlist():
     """Add a media item to the current user's watchlist."""
-    tmdb_id = request.form.get('tmdb_id')
-    media_type = request.form.get('media_type')
-    title = request.form.get('title')
-    year = request.form.get('year')
-    poster = request.form.get('poster')
+    data = extract_media_form_data()
 
-    if not tmdb_id or not media_type:
+    if not data['tmdb_id'] or not data['media_type']:
         return redirect(url_for('search'))
 
     # Ensures the media exists locally before linking to the user's watchlist
-    media = get_or_create_media(tmdb_id, media_type, title, year, poster)
+    media = get_or_create_media(
+        data['tmdb_id'], data['media_type'],
+        data['title'], data['year'], data['poster'],
+    )
     existing = Watchlist.query.filter_by(
         user_id=current_user.user_id,
         media_id=media.media_id,
@@ -516,24 +552,25 @@ def watched():
 @login_required
 def add_to_watched():
     """Add a media item to the current user's watched list."""
-    tmdb_id = request.form.get('tmdb_id')
-    media_type = request.form.get('media_type')
-    title = request.form.get('title')
-    year = request.form.get('year')
-    poster = request.form.get('poster')
-    rating = request.form.get('rating', type=int)
-    review = request.form.get('review')
+    data = extract_media_form_data()
 
-    if not tmdb_id or not media_type:
+    if not data['tmdb_id'] or not data['media_type']:
         return redirect(url_for('search'))
 
-    media = get_or_create_media(tmdb_id, media_type, title, year, poster)
+    media = get_or_create_media(
+        data['tmdb_id'], data['media_type'],
+        data['title'], data['year'], data['poster'],
+    )
 
     # Automatically removes from watchlist when marking as watched
     Watchlist.query.filter_by(
         user_id=current_user.user_id,
         media_id=media.media_id,
     ).delete()
+
+    rating = request.form.get('rating', type=int)
+    review = request.form.get('review')
+
     existing = Watched.query.filter_by(
         user_id=current_user.user_id,
         media_id=media.media_id,
