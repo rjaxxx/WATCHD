@@ -1,12 +1,77 @@
-<h1>WATCHD</h1>
+# Watchd
 
-<h2>My goal</h2>
-My project, Watchd, will be a website that will allow users to log, rate, and add movies and tv shows to their watchlist. I will be focused on making an engaging website, with responsive and accessible code, and ensuring that my design choices ethically support my users. My primary end users are teenagers aged 13 to 18, particularly those using mobile devices and expecting fast visually engaging experiences, which means that they will need my website to be aesthetically pleasing and responsive, as well as mobile friendly. My secondary end users are anyone else who might view the site, like users with disabilities or different accessibility needs, or users of different ages, which means that I need to account for a large majority of users from different backgrounds.
+Watchd is a website for logging, rating, and tracking movies and TV shows in a personal watchlist. Search for titles, add them to your list, and rate what you've watched.
 
-<h2>Requirements</h2>
-To run this project, you will need a .env file, with a SECRET_KEY, and a TMDB_API_KEY. 
-<ul>
-  <li>The secret key can be whatever you choose (for best security a long string of numbers and letters is recommended).</li> 
-  <li>The TMDB API key must be a valid API key, more information on how to get one can be found <a href="https://developer.themoviedb.org/docs/getting-started">here</a>.</li>
-</ul>
+## Features
 
+- Search movies and TV shows using the TMDB database
+- Add titles to a personal watchlist
+- Log and rate what you've watched
+- Responsive, mobile-friendly design
+- Built with accessibility in mind
+
+## Built With
+
+- [Flask](https://flask.palletsprojects.com/) for the web framework
+- [SQLAlchemy](https://www.sqlalchemy.org/) and [WTForms](https://wtforms.readthedocs.io/) for the database and forms
+- [TMDB API](https://developer.themoviedb.org/docs/getting-started) for movie and TV data
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.x
+- A free [TMDB API key](https://developer.themoviedb.org/docs/getting-started)
+
+### Installation
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/rjaxxx/WATCHD.git
+   cd WATCHD
+   ```
+
+2. Install the dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Create a `.env` file in the project root with the following:
+   ```
+   SECRET_KEY=your-long-random-secret-key
+   TMDB_API_KEY=your-tmdb-api-key
+   ```
+
+   - `SECRET_KEY` can be any long string of letters and numbers. A longer key is more secure.
+   - `TMDB_API_KEY` must be a valid key from TMDB. See the [getting started guide](https://developer.themoviedb.org/docs/getting-started) to get one.
+
+4. Initialise the database:
+   ```bash
+   python init_db.py
+   ```
+
+5. Run the app:
+   ```bash
+   python app.py
+   ```
+
+6. Open your browser at `http://127.0.0.1:5000`.
+
+## Project Structure
+
+```
+WATCHD/
+├── app.py            # Main Flask application and routes
+├── init_db.py        # Creates the database
+├── requirements.txt  # Python dependencies
+├── static/           # CSS, JavaScript, and images
+└── templates/        # HTML templates
+```
+
+## Design Goals
+
+Watchd is designed mainly for teenagers aged 13 to 18, who often use phones and expect fast, visually engaging pages. The site is built to be responsive and mobile-friendly, and to remain usable for people with disabilities or different accessibility needs.
+
+## License
+
+This project is licensed under the MIT License. See the `LICENSE` file for details.
